@@ -1,0 +1,234 @@
+
+#Fase 5 - Evaluación Final POA: Problema 2 (Menú de Restaurante)
+#: Fundamentos de Programación (213022) - UNAD
+#: Juan Felipe Lizcano Morales - 1113532480
+#Grupo: 213022_640
+#Programa académico: Ingeniería en Inteligencia Artificial y Ciencia de Datos
+
+from collections.abc import Sequence
+import math
+
+
+def _convertir_numero_finito(valor: object, nombre: str) -> float:
+    """Convierte un valor a float y rechaza booleanos o valores no finitos."""
+    if isinstance(valor, bool):
+        raise ValueError(f"{nombre} debe ser un número finito.")
+
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"{nombre} debe ser un número finito.") from error
+
+    if not math.isfinite(numero):
+        raise ValueError(f"{nombre} debe ser un número finito.")
+
+    return numero
+
+
+def _normalizar_categoria(categoria: object, nombre: str) -> str:
+    """Valida una categoría de texto y la normaliza para compararla."""
+    if not isinstance(categoria, str) or not categoria.strip():
+        raise ValueError(f"{nombre} debe ser un texto no vacío.")
+
+    return categoria.strip().casefold()
+
+
+def calcular_precio_final(
+    precio_base: float,
+    categoria: str,
+    categoria_objetivo: str,
+    umbral_precio: float,
+    porcentaje_descuento: float = 0.15,
+) -> tuple[float, bool]:
+    """
+    R5, R6, R7: Calcula el precio final de un producto verificando si
+    pertenece a la categoría objetivo y supera el umbral de precio base.
+    Retorna una tupla (precio_final, aplica_descuento).
+    """
+    precio_base = _convertir_numero_finito(precio_base, "El precio base")
+    umbral_precio = _convertir_numero_finito(umbral_precio, "El umbral")
+    porcentaje_descuento = _convertir_numero_finito(
+        porcentaje_descuento, "El porcentaje de descuento"
+    )
+
+    # R4: Validar valores no negativos y un descuento entre 0 % y 100 %.
+    if precio_base < 0 or umbral_precio < 0:
+        raise ValueError(
+            "El precio base y el umbral deben ser mayores o iguales a 0."
+        )
+    if not 0 <= porcentaje_descuento <= 1:
+        raise ValueError("El descuento debe estar entre 0 y 1 (0 % y 100 %).")
+
+    categoria_limpia = _normalizar_categoria(categoria, "La categoría")
+    objetivo_limpio = _normalizar_categoria(
+        categoria_objetivo, "La categoría objetivo"
+    )
+
+    # R5: Evaluar categoría objetivo y precio base mayor al umbral
+    aplica_descuento = (
+        categoria_limpia == objetivo_limpio and precio_base > umbral_precio
+    )
+
+    # R6 y R7: Aplicar descuento del 15 % o conservar el precio base
+    if aplica_descuento:
+        precio_final = precio_base * (1 - porcentaje_descuento)
+    else:
+        precio_final = precio_base
+
+    return round(precio_final, 2), aplica_descuento
+
+
+def procesar_menu(
+    menu: Sequence[Sequence[object]],
+    categoria_objetivo: str,
+    umbral_precio: float,
+    porcentaje_descuento: float = 0.15,
+) -> tuple[list[dict[str, str | float | bool]], int]:
+    """
+    R8 y R9: Recorre la matriz del menú, calcula precios finales y acumula
+    el total de productos que recibieron descuento.
+    """
+    if not isinstance(menu, Sequence) or isinstance(menu, (str, bytes)):
+        raise ValueError("El menú debe ser una matriz de productos.")
+    if len(menu) < 6:
+        raise ValueError(
+            "La matriz del menú debe contener al menos 6 productos."
+        )
+
+    resultados: list[dict[str, str | float | bool]] = []
+    total_con_descuento = 0
+
+    for indice, fila in enumerate(menu, start=1):
+        if (
+            not isinstance(fila, Sequence)
+            or isinstance(fila, (str, bytes))
+            or len(fila) != 3
+        ):
+            raise ValueError(
+                f"La fila {indice} debe contener exactamente "
+                "nombre, categoría y precio base."
+            )
+
+        nombre, categoria, precio_original = fila
+        if not isinstance(nombre, str) or not nombre.strip():
+            raise ValueError(
+                f"El nombre del producto en la fila {indice} no es válido."
+            )
+
+        categoria_normalizada = _normalizar_categoria(
+            categoria, f"La categoría del producto en la fila {indice}"
+        )
+        nombre_limpio = nombre.strip()
+        categoria_visible = categoria.strip()
+        precio_base = _convertir_numero_finito(
+            precio_original, f"El precio base de la fila {indice}"
+        )
+
+        precio_final, aplica_descuento = calcular_precio_final(
+            precio_base=precio_base,
+            categoria=categoria_normalizada,
+            categoria_objetivo=categoria_objetivo,
+            umbral_precio=umbral_precio,
+            porcentaje_descuento=porcentaje_descuento,
+        )
+
+        if aplica_descuento:
+            total_con_descuento += 1
+
+        resultados.append(
+            {
+                "nombre": nombre_limpio,
+                "categoria": categoria_visible,
+                "precio_base": round(precio_base, 2),
+                "precio_final": precio_final,
+                "aplica_descuento": aplica_descuento,
+            }
+        )
+
+    return resultados, total_con_descuento
+
+
+def mostrar_reporte(
+    resultados: list[dict],
+    categoria_objetivo: str,
+    umbral_precio: float,
+    total_con_descuento: int,
+    porcentaje_descuento: float = 0.15,
+) -> None:
+    """
+    R10: Muestra en consola el nombre, categoría, precio base, precio final
+    y el resumen general de la promoción.
+    """
+    umbral_validado = _convertir_numero_finito(umbral_precio, "El umbral")
+    porcentaje_validado = _convertir_numero_finito(
+        porcentaje_descuento, "El porcentaje de descuento"
+    )
+    if not 0 <= porcentaje_validado <= 1:
+        raise ValueError("El descuento debe estar entre 0 y 1 (0 % y 100 %).")
+
+    porcentaje_texto = int(round(porcentaje_validado * 100))
+
+    print("\n" + "=" * 78)
+    print("REPORTE DE PROMOCIÓN DEL MENÚ - RESTAURANTE")
+    print("=" * 78)
+    print(
+        f"Categoría objetivo: {categoria_objetivo} | "
+        f"Umbral: > ${umbral_validado:,.2f} | "
+        f"Descuento: {porcentaje_texto}%"
+    )
+    print("-" * 78)
+
+    for item in resultados:
+        estado = (
+            f"Aplica ({porcentaje_texto}% desc.)"
+            if item["aplica_descuento"]
+            else "No aplica"
+        )
+        print(
+            f"Producto: {item['nombre']:<22} | "
+            f"Cat.: {item['categoria']:<15} | "
+            f"Base: ${item['precio_base']:>9,.2f} | "
+            f"Final: ${item['precio_final']:>9,.2f} | {estado}"
+        )
+
+    print("-" * 78)
+    print(f"Total de productos evaluados: {len(resultados)}")
+    print(f"Total de productos con promoción aplicada: {total_con_descuento}")
+    print("=" * 78)
+
+
+def main() -> None:
+    # R1: Definir la matriz con mínimo 6 productos: nombre, categoría y precio.
+    menu_restaurante = [
+        ["Lomo a la Pimienta", "Platos Fuertes", 48000],
+        ["Pollo a la Plancha", "Platos Fuertes", 32000],
+        ["Ensalada César", "Entradas", 22000],
+        ["Carpaccio de Res", "Entradas", 38000],
+        ["Limonada de Coco", "Bebidas", 12000],
+        ["Tiramisú Clásico", "Postres", 18000],
+        ["Salmón al Grill", "Platos Fuertes", 54000],
+    ]
+
+    # R2 y R3: Configurar categoría objetivo, umbral y porcentaje de descuento.
+    categoria_objetivo = "Platos Fuertes"
+    umbral_precio = 35000.0
+    porcentaje_descuento = 0.15
+
+    reporte, total_con_descuento = procesar_menu(
+        menu=menu_restaurante,
+        categoria_objetivo=categoria_objetivo,
+        umbral_precio=umbral_precio,
+        porcentaje_descuento=porcentaje_descuento,
+    )
+
+    mostrar_reporte(
+        resultados=reporte,
+        categoria_objetivo=categoria_objetivo,
+        umbral_precio=umbral_precio,
+        total_con_descuento=total_con_descuento,
+        porcentaje_descuento=porcentaje_descuento,
+    )
+
+
+if __name__ == "__main__":
+    main()
